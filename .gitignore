@@ -1,0 +1,20 @@
+# Dependências
+node_modules/
+.pnpm-store/
+
+# Variáveis de ambiente
+.env
+.env.*
+!.env.example
+
+# Builds e saídas
+dist/
+build/
+.next/
+out/
+coverage/
+
+# Logs e sistema
+*.log
+.DS_Store
+Thumbs.db
