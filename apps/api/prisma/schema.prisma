@@ -1,0 +1,94 @@
+generator client {
+  provider        = "prisma-client-js"
+  output          = "../node_modules/.prisma/client"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [vector]
+}
+
+enum UserRole {
+  ADMIN
+  EDITOR
+}
+
+enum DocumentStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum AiOperation {
+  EXTRACTION
+  EMBEDDING
+  RAG_CHAT
+}
+
+model User {
+  id           String       @id @default(uuid())
+  name         String
+  email        String       @unique
+  passwordHash String       @map("password_hash")
+  role         UserRole     @default(EDITOR)
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+  documents    Document[]
+  aiUsageLogs  AiUsageLog[]
+
+  @@map("users")
+}
+
+model Document {
+  id           String          @id @default(uuid())
+  userId       String          @map("user_id")
+  title        String
+  rawContent   String          @map("raw_content") @db.Text
+  category     String?
+  summary      String?         @db.Text
+  metadata     Json?
+  status       DocumentStatus  @default(PENDING)
+  errorMessage String?         @map("error_message") @db.Text
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chunks       DocumentChunk[]
+
+  @@index([userId, status])
+  @@map("documents")
+}
+
+model DocumentChunk {
+  id         String                      @id @default(uuid())
+  documentId String                      @map("document_id")
+  chunkIndex Int                         @map("chunk_index")
+  content    String                      @db.Text
+  embedding  Unsupported("vector(768)")?
+  createdAt  DateTime                    @default(now()) @map("created_at")
+
+  document   Document                    @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, chunkIndex])
+  @@index([documentId])
+  @@map("document_chunks")
+}
+
+model AiUsageLog {
+  id         String      @id @default(uuid())
+  userId     String?     @map("user_id")
+  operation  AiOperation
+  provider   String
+  model      String
+  tokensUsed Int?        @map("tokens_used")
+  latencyMs  Int?        @map("latency_ms")
+  success    Boolean     @default(true)
+  createdAt  DateTime    @default(now()) @map("created_at")
+
+  user       User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@map("ai_usage_logs")
+}
